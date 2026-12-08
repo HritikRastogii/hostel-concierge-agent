@@ -1,0 +1,42 @@
+[
+  {
+    "id": "BK1001",
+    "name": "Alex Morgan",
+    "room": "305",
+    "check_in": "2026-12-07",
+    "check_out": "2026-12-12",
+    "status": "checked_in"
+  },
+  {
+    "id": "BK1002",
+    "name": "Jamie Wilson",
+    "room": "306",
+    "check_in": "2026-12-09",
+    "check_out": "2026-12-13",
+    "status": "booked"
+  },
+  {
+    "id": "BK1003",
+    "name": "Taylor Brown",
+    "room": "201",
+    "check_in": "2026-12-02",
+    "check_out": "2026-12-06",
+    "status": "checked_out"
+  },
+  {
+    "id": "BK1004",
+    "name": "Jordan Lee",
+    "room": "401",
+    "check_in": "2026-12-10",
+    "check_out": "2026-12-15",
+    "status": "booked"
+  },
+  {
+    "id": "BK1005",
+    "name": "Casey Smith",
+    "room": "302",
+    "check_in": "2026-12-05",
+    "check_out": "2026-12-11",
+    "status": "checked_in"
+  }
+]
