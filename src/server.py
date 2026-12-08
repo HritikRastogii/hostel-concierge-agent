@@ -15,11 +15,12 @@ server = MCPServer(
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "bookings.json"
 
 
-def _guest_room() -> str:
+def _guest_context() -> tuple[str, str]:
+    guest_id = os.getenv("HOSTEL_GUEST_ID", "").strip()
     room = os.getenv("HOSTEL_GUEST_ROOM", "").strip()
-    if not room:
+    if not guest_id or not room:
         raise RuntimeError("Authenticated guest context is missing")
-    return room
+    return guest_id, room
 
 
 def _load_bookings() -> list[dict[str, Any]]:
@@ -42,12 +43,15 @@ def _save_bookings(bookings: list[dict[str, Any]]) -> None:
 
 
 def _lookup_booking() -> dict[str, Any]:
-    room = _guest_room()
+    guest_id, room = _guest_context()
     bookings = _load_bookings()
-    booking = next((b for b in bookings if b["room"] == room), None)
+    booking = next(
+        (b for b in bookings if b["id"] == guest_id and b["room"] == room),
+        None,
+    )
 
     if booking is None:
-        return {"success": False, "message": "No booking found for your room."}
+        return {"success": False, "message": "No booking found for the authenticated guest context."}
 
     return {
         "success": True,
@@ -63,17 +67,20 @@ def _lookup_booking() -> dict[str, Any]:
 
 
 def _update_booking_status(new_status: str) -> dict[str, Any]:
-    room = _guest_room()
+    guest_id, room = _guest_context()
     target = new_status.strip().lower()
 
     if target not in {"checked_in", "checked_out"}:
         return {"success": False, "message": "Invalid booking status."}
 
     bookings = _load_bookings()
-    booking = next((b for b in bookings if b["room"] == room), None)
+    booking = next(
+        (b for b in bookings if b["id"] == guest_id and b["room"] == room),
+        None,
+    )
 
     if booking is None:
-        return {"success": False, "message": "No booking found for your room."}
+        return {"success": False, "message": "No booking found for the authenticated guest context."}
 
     current = booking["status"]
 
@@ -108,7 +115,7 @@ def _update_booking_status(new_status: str) -> dict[str, Any]:
 
 @server.tool(
     name="lookup_booking",
-    description="Read the authenticated guest's own Sunrise Hostel booking. No guest ID or room number is accepted.",
+    description="Read the authenticated guest's own Sunrise Hostel booking. Guest ID and room are supplied by authenticated application context; neither is accepted as a tool argument.",
 )
 def lookup_booking() -> dict[str, Any]:
     try:

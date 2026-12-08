@@ -28,6 +28,7 @@ def booking_file(tmp_path, monkeypatch):
     ]
     path.write_text(json.dumps(records), encoding="utf-8")
     monkeypatch.setattr(server, "DATA_FILE", path)
+    monkeypatch.setenv("HOSTEL_GUEST_ID", "BK1001")
     monkeypatch.setenv("HOSTEL_GUEST_ROOM", "305")
     return path
 
@@ -59,6 +60,7 @@ def test_reject_invalid_state_transition(booking_file):
 
 
 def test_room_context_scopes_lookup(booking_file, monkeypatch):
+    monkeypatch.setenv("HOSTEL_GUEST_ID", "BK1002")
     monkeypatch.setenv("HOSTEL_GUEST_ROOM", "306")
     result = server._lookup_booking()
     assert result["booking"]["room"] == "306"
@@ -66,7 +68,8 @@ def test_room_context_scopes_lookup(booking_file, monkeypatch):
 
 
 def test_missing_guest_context_is_rejected(booking_file, monkeypatch):
-    monkeypatch.delenv("HOSTEL_GUEST_ROOM")
+    monkeypatch.delenv("HOSTEL_GUEST_ID", raising=False)
+    monkeypatch.delenv("HOSTEL_GUEST_ROOM", raising=False)
     with pytest.raises(RuntimeError):
         server._lookup_booking()
 
@@ -76,3 +79,17 @@ def test_exactly_two_mcp_tools_registered():
     tools = asyncio.run(server.server.list_tools())
     names = {tool.name for tool in tools}
     assert names == {"lookup_booking", "update_booking_status"}
+
+
+
+def test_guest_id_and_room_must_both_match(booking_file, monkeypatch):
+    monkeypatch.setenv("HOSTEL_GUEST_ID", "BK1002")
+    monkeypatch.setenv("HOSTEL_GUEST_ROOM", "305")
+    result = server._lookup_booking()
+    assert result["success"] is False
+
+
+def test_missing_guest_id_is_rejected(booking_file, monkeypatch):
+    monkeypatch.delenv("HOSTEL_GUEST_ID", raising=False)
+    with pytest.raises(RuntimeError):
+        server._lookup_booking()

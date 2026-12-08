@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ load_dotenv(ENV_FILE)
 
 MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free")
 MAX_TOOL_ITERATIONS = 5
+GUEST_ID = os.getenv("HOSTEL_GUEST_ID", "BK1001")
 GUEST_ROOM = os.getenv("HOSTEL_GUEST_ROOM", "305")
 
 SYSTEM_PROMPT = """
@@ -38,6 +40,11 @@ check-in or check-out, you MUST ask: "Would you like to check in or check out?"
 Do not infer the requested action from the current booking status, dates, or
 previous suggestions. Do not call the update tool until the guest explicitly
 chooses one of those actions.
+
+If the guest requests checkout at a future date or time, explain that
+future checkout scheduling is not supported. Ask whether they want to check
+out immediately instead. Do not call the update tool unless they explicitly
+confirm immediate checkout.
 
 Before requesting an update, make sure the guest clearly requested the action.
 The host application enforces human approval separately. Never claim an update
@@ -67,6 +74,16 @@ def save_history(history: list[dict[str, Any]]) -> None:
 
 def approval_decision(answer: str) -> bool:
     return answer.strip().lower() == "yes"
+
+
+def contains_future_schedule_request(text: str) -> bool:
+    patterns = (
+        r"\btomorrow\b",
+        r"\bthe day after tomorrow\b",
+        r"\bnext week\b",
+        r"\bin\s+\d+\s+(?:days?|weeks?)\b",
+    )
+    return any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
 
 
 def mcp_tools_to_openai(tools: list[Any]) -> list[dict[str, Any]]:
@@ -149,23 +166,38 @@ async def run_agent_turn(
 
             if tool_name == "update_booking_status":
                 requested_status = arguments.get("new_status", "")
-                print("\nHUMAN APPROVAL REQUIRED")
-                print(f"Requested booking action: {requested_status}")
-                print("This will update the authenticated guest's booking.")
-                answer = input("Approve this action? Type 'yes' to approve: ")
 
-                if not approval_decision(answer):
+                if contains_future_schedule_request(user_text):
                     tool_output = {
                         "success": False,
-                        "message": "Human approval was not granted. No booking change was made.",
+                        "message": (
+                            "Future checkout scheduling is not supported. "
+                            "Do not update the booking. Ask the guest whether "
+                            "they explicitly want to check out immediately."
+                        ),
                     }
-                    print("Update rejected. No booking change was made.")
-                else:
-                    result = await session.call_tool(
-                        tool_name,
-                        arguments={"new_status": requested_status},
+                    print(
+                        "Future checkout request detected. No update was made; "
+                        "the guest must confirm immediate checkout."
                     )
-                    tool_output = result_to_text(result)
+                else:
+                    print("\nHUMAN APPROVAL REQUIRED")
+                    print(f"Requested booking action: {requested_status}")
+                    print("This will update the authenticated guest's booking.")
+                    answer = input("Approve this action? Type 'yes' to approve: ")
+
+                    if not approval_decision(answer):
+                        tool_output = {
+                            "success": False,
+                            "message": "Human approval was not granted. No booking change was made.",
+                        }
+                        print("Update rejected. No booking change was made.")
+                    else:
+                        result = await session.call_tool(
+                            tool_name,
+                            arguments={"new_status": requested_status},
+                        )
+                        tool_output = result_to_text(result)
 
             elif tool_name == "lookup_booking":
                 result = await session.call_tool(
@@ -208,11 +240,12 @@ async def main() -> None:
         )
 
     print("Sunrise Hostel Concierge")
-    print(f"Demo authenticated guest context: room {GUEST_ROOM}")
+    print(f"Demo authenticated guest context: guest {GUEST_ID}, room {GUEST_ROOM}")
     print(f"Model route: {MODEL} (free-only configuration)")
     print("Type 'quit' to exit.\n")
 
     server_env = os.environ.copy()
+    server_env["HOSTEL_GUEST_ID"] = GUEST_ID
     server_env["HOSTEL_GUEST_ROOM"] = GUEST_ROOM
 
     server_params = StdioServerParameters(
