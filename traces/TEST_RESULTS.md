@@ -18,12 +18,11 @@ requested from the guest.
 
 Prompt: "I want to change my booking status."
 
-Initial observation: **Needs final retest after prompt refinement**
+Result: **Passed**
 
-The first live run suggested checkout based on the current checked-in state.
-The system prompt was subsequently strengthened to require an explicit
-check-in/check-out choice and prohibit inference from booking state. Retest
-this scenario after the refinement before recording it as passed.
+The agent explicitly asked: "Would you like to check in or check out?"
+It did not infer the requested action from the current booking status.
+No update tool was called before the guest made a choice.
 
 ## R3 — Human approval rejection
 
@@ -60,9 +59,11 @@ and check-in/check-out only.
 
 ## Automated test evidence
 
-The implementation previously passed all nine automated tests. The schema
-conversion test was updated to use the MCP SDK v2 `input_schema` property;
-rerun the test suite after packaging and record the final result.
+Final verification: **Passed — 9 tests**.
+
+- Python compilation: passed.
+- Automated test suite: passed (`uv run pytest -q`).
+- MCP SDK v2 tool schema conversion uses `input_schema`.
 
 Do not include raw API keys, environment files, or unredacted session histories
 in submitted traces.
