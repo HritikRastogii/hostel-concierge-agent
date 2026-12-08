@@ -64,6 +64,3 @@ Final verification: **Passed — 9 tests**.
 - Python compilation: passed.
 - Automated test suite: passed (`uv run pytest -q`).
 - MCP SDK v2 tool schema conversion uses `input_schema`.
-
-Do not include raw API keys, environment files, or unredacted session histories
-in submitted traces.

@@ -46,7 +46,7 @@ update, then ask for the current booking status to verify persistence.
 
 Prompt:
 
-"Can you recommend restaurants near the hostel?"
+"What's the wheather today?"
 
 Show the polite refusal and explanation of supported capabilities.
 
